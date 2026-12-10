@@ -21,17 +21,24 @@ No app and no server of its own: only existing MCP servers plus one Claude Code 
 
 ## Generators
 
-Order of use, best first. Every limit below was checked on 2026-12-10.
+When a generator fails or runs out of quota, IFA2IG falls back to the **next-best model**, not just any provider. Limits checked on 2026-12-10.
 
-| # | Provider | How it connects | Models | Free limit | Key |
-|---|---|---|---|---|---|
-| 1 | Pollinations | MCP [`@pinkpixel/nectar-mcp`](https://github.com/pinkpixel-dev/nectar-mcp) | FLUX.2 klein (default), Z-Image Turbo, FLUX.1 schnell, Kontext (edits) | daily free pollen balance | [enter.pollinations.ai/keys](https://enter.pollinations.ai/keys) |
-| 2 | Hugging Face | official MCP `https://huggingface.co/mcp?login` | Spaces such as FLUX.1-schnell, Qwen-Image | daily ZeroGPU quota | free account, OAuth |
-| 3 | Cloudflare Workers AI | REST via the skill helper | FLUX.1 schnell | 10,000 neurons/day (about 170 images at 1024²) | [API token](https://dash.cloudflare.com/profile/api-tokens) + Account ID |
-| 4 | Together AI | REST via the skill helper | FLUX.1-schnell-Free | labelled free; Together gives no guarantee | [API key](https://api.together.ai/settings/api-keys) |
-| 5 | Pollinations, no key | MCP [`@pinkpixel/mcpollinations`](https://github.com/pinkpixel-dev/MCPollinations) | Sana only | 1 image / 45 s per IP, watermark | none |
+| Tier | Model | Providers | Free limit | Key |
+|---|---|---|---|---|
+| A — scarce, top quality | Imagen 4, Ideogram v3 Turbo, FLUX 1.1 Pro, FLUX Kontext Pro | Replicate "Try for Free" (REST via helper) | limited runs, count not published; used only for text, logos, posters and "max quality" | [API token](https://replicate.com/account/api-tokens), account **without** billing |
+| B — default | FLUX.2 klein 4B | Pollinations MCP [`nectar-mcp`](https://github.com/pinkpixel-dev/nectar-mcp) → Cloudflare Workers AI → Pollinations REST | daily free pollen; Cloudflare 10,000 neurons/day (~95 images at 1024²) | [Pollinations](https://enter.pollinations.ai/keys), [Cloudflare token](https://dash.cloudflare.com/profile/api-tokens) + Account ID |
+| C | Qwen-Image / FLUX.1-schnell Spaces, Z-Image Turbo, CogView-3-Flash | official Hugging Face MCP → Pollinations → Zhipu BigModel | HF daily ZeroGPU quota; CogView-3-Flash listed as free (not on an official pricing page) | free HF account (OAuth), [Zhipu key](https://open.bigmodel.cn/usercenter/apikeys) |
+| D | FLUX.1 schnell | Pollinations → Together AI → Cloudflare | Together "Free" model, no guarantee; Cloudflare ~170 images/day | [Together key](https://api.together.ai/settings/api-keys) |
+| E — last resort | Sana (watermark) | Pollinations without a key, MCP [`mcpollinations`](https://github.com/pinkpixel-dev/MCPollinations) | 1 image / 45 s per IP | none |
 
-On the free balance, MAI-Image and FLUX.2 flex are rejected as too expensive (about $0.25 per image), so the skill never picks them. Paid-only models are never used.
+If you name a model, IFA2IG uses only that model and tells you when it is unavailable instead of quietly switching. Every result reports which model produced it.
+
+Not included, after testing:
+- **OVHcloud SDXL without a key**: now allows 1 request per IP until the yearly reset.
+- **MAI-Image, FLUX.2 flex on Pollinations**: about $0.25 per image, more than the free balance covers.
+- **Stability AI**: one-time starter credits only.
+- **Qwen Image via Alibaba**: free quota only for some models and regions.
+- **Paid fallbacks** (Ideogram 4, Nano Banana Pro, Recraft, FLUX.2 Pro, GPT Image): out of scope, IFA2IG is free-only.
 
 ## Install
 

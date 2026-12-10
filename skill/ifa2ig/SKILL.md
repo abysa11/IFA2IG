@@ -21,31 +21,36 @@ Infer type, aspect ratio and count from the request. Ask only if the subject its
 ## 2. Write the prompt
 Translate to English. One concrete sentence of subject + setting, then style, lighting, composition, camera/medium. No filler words ("masterpiece", "8k"). For text in the image, put the exact words in quotes and keep it short.
 
-## 3. Provider chain (run `python3 $H status` first, skip anything in cooldown)
-Try in order; stop at the first success. Tool names are prefixed `mcp__<server>__`.
+## 3. Quality-ranked chain (run `python3 $H status` first, skip anything in cooldown)
+Fall back to the **next-best model**, not just any provider: exhaust a tier before dropping to the next one. Stop at the first success. MCP tool names are prefixed `mcp__<server>__`; helper providers run as `python3 $H gen <id> "<prompt>" WxH <slug>`.
 
-| # | Provider (cooldown id) | How | Free limit (verified 2026-12-10) |
+| Tier | Model | Providers, in order (cooldown id) | Free limit (verified 2026-12-10) |
 |---|---|---|---|
-| 1 | **nectar** — Pollinations with free key (`mcp:nectar`) | `pollinations_generate_image`, `pollinations_edit_image` (a 403 from `pollinations_check_balance` only means the key lacks the usage permission — ignore it, it is not a generation error) | Free daily "pollen" grant on a free account. Use only models with `paid_only: false`. |
-| 2 | **huggingface** — official HF MCP (`mcp:huggingface`) | image Space tools it exposes (e.g. FLUX.1-schnell, Qwen-Image; names like `gr1_..._infer`) | Free HF account ZeroGPU quota (resets daily). |
-| 3 | **cloudflare** REST via helper (`cloudflare`) | `python3 $H gen cloudflare ...` | 10,000 neurons/day free (~170 FLUX-schnell 1024² images). |
-| 4 | **pollinations-key** REST via helper | `IFA2IG_POLLI_MODEL=<model> python3 $H gen pollinations-key ...` | Same pollen as #1; use when nectar MCP is down. |
-| 5 | **together** REST via helper | `python3 $H gen together ...` | `FLUX.1-schnell-Free` model; free status not guaranteed by Together. |
-| 6 | **pollinations** — anonymous MCP (`mcp:pollinations`) | `generateImage` with `model: "sana"` | No key. 1 image / 45 s per IP, Sana model, watermark. Last resort. |
+| A — scarce, top quality | Imagen 4, Ideogram v3 Turbo, FLUX 1.1 Pro, FLUX Kontext Pro | helper `replicate` with `IFA2IG_REPLICATE_MODEL=google/imagen-4` / `ideogram-ai/ideogram-v3-turbo` / `black-forest-labs/flux-1.1-pro` / `black-forest-labs/flux-kontext-pro` | Replicate "Try for Free": limited runs, count not published. Then 402 → treat as quota. |
+| B — default | FLUX.2 klein 4B | 1) nectar MCP `pollinations_generate_image` `model: "klein"` (`mcp:nectar`) 2) helper `cloudflare-klein` 3) helper `pollinations-key` | Pollinations daily free pollen; Cloudflare 10,000 neurons/day (~95 klein images at 1024²) |
+| C | Qwen-Image / FLUX.1-schnell Spaces, Z-Image Turbo, CogView-3-Flash | 1) huggingface MCP image Space tools (`mcp:huggingface`) 2) nectar `model: "zimage"` 3) helper `zhipu` | HF ZeroGPU daily quota; Zhipu lists CogView-3-Flash as free (not confirmed on an official pricing page) |
+| D | FLUX.1 schnell | nectar `model: "flux"` → helper `together` → helper `cloudflare` | Together "Free" model, no guarantee; Cloudflare ~170 images/day |
+| E — last resort | Sana (watermark) | pollinations MCP `generateImage` `model: "sana"` (`mcp:pollinations`) → helper `pollinations-anon` | no key, 1 image / 45 s per IP |
 
-If a provider has no key configured (helper returns `no_key`, or an MCP server isn't connected / needs auth), skip it silently and continue.
+Use tier A only where it matters, to save its few free runs: text in the image, logos, posters (Ideogram v3 Turbo), or when the user asks for maximum quality / print (Imagen 4). Everything else starts at tier B.
+`python3 $H chain ...` walks all helper providers in this quality order automatically; use it when MCP servers are unavailable.
 
-## 4. Model choice by image type (within free models only)
-Tested on the free balance (2026-12-10, same prompt): **`klein` (FLUX.2 klein 4B) is clearly the best** — realistic textures, correct proportions. `zimage` (Z-Image Turbo) is decent but sterile. `flux` (FLUX.1 schnell) looks plastic, with broken geometry: use only as a fallback.
-Too expensive for the free balance (402 INSUFFICIENT_BALANCE, ~$0.25/image): `microsoft/mai-image-*`, `flux-2-flex`. Never use them. `kontext` (0.03 pollen) may or may not fit. Never use a model whose `paid_only` is true.
+Skip silently any provider with no key (`no_key`) or an MCP server that isn't connected / needs auth.
 
-| Type | First choice | Then |
-|---|---|---|
-| Photorealism, interiors, people, products, ads, hero images | `klein` | `zimage` → HF FLUX/Qwen → Cloudflare FLUX → `flux` |
-| Illustration, concept art | `klein` (name the medium: "gouache illustration", "flat vector") | `zimage` → HF → `flux` |
-| UI graphics, icons, flat assets | `klein` + "flat vector style, plain solid background, centered" | `zimage` |
-| Logos / text in image | HF Qwen-Image (best text) if available, else `klein` | `zimage`. **Always inspect** spelling and geometry; regenerate once if wrong, then tell the user. |
-| Edit an existing image | nectar `pollinations_edit_image` with `kontext`, then `klein` (source must be a public URL) | tell the user if no free editor is available |
+**Don't silently downgrade.** If the user named a model or a provider, use only that one; if it is unavailable, say so and name the closest free alternative instead of switching. If you had to fall below tier B on your own, say which model produced the image and that it is a fallback.
+
+## 4. Model notes
+Tested on the free balance (2026-12-10, same prompt): **FLUX.2 klein is clearly the best everyday model** — realistic textures, correct proportions. Z-Image Turbo is decent but sterile. FLUX.1 schnell looks plastic with broken geometry.
+Too expensive for the Pollinations free balance (402 INSUFFICIENT_BALANCE, ~$0.25/image): `microsoft/mai-image-*`, `flux-2-flex`. Never use them, nor any `paid_only` model. Never use paid models on any provider.
+Rejected after testing: OVHcloud anonymous SDXL now allows 1 request per IP until the yearly reset, so it is useless.
+
+| Type | Start with |
+|---|---|
+| Photorealism, interiors, people, products, ads, hero images | tier B (klein); Imagen 4 only for "max quality" |
+| Illustration, concept art | tier B; name the medium ("gouache illustration", "flat vector") |
+| UI graphics, icons, flat assets | tier B + "flat vector style, plain solid background, centered" |
+| Logos / posters / text in image | Ideogram v3 Turbo (tier A) → HF Qwen-Image → klein. **Always inspect** spelling and geometry; regenerate once if wrong, then tell the user. |
+| Edit an existing image | nectar `pollinations_edit_image` with `kontext`, then `klein` (source must be a public URL); Replicate `flux-kontext-pro` as tier A |
 
 **Prompt quality matters as much as the model.** Write it like a photo brief: subject and place, a few concrete materials, light ("soft natural daylight"), camera ("full-frame, 35mm lens, eye level"), genre ("editorial architecture photography"). Ask for "realistic textures and proportions". Avoid stacked adjectives.
 
@@ -59,7 +64,7 @@ After each failed MCP call, classify and record it, then move to the next provid
 | 402 / "insufficient pollen" / "quota" / "exceeded" | `cooldown <id> 86400 quota` (until reset) → next |
 | 502, 503, 504, timeout, network error, model unavailable | retry **once** only if it was a timeout/network error, else `cooldown <id> 300` → next |
 | 401 / 403 | `cooldown <id> 86400 auth` → next, and tell the user the key is wrong. Never retry. |
-| 400 (bad prompt / size) | fix the parameters once on the same provider, then move on |
+| 400 (bad prompt / size) | do **not** switch provider: fix the parameters once and retry; if still 400, show the error to the user |
 
 The helper does the same automatically for its REST providers and honours `Retry-After`. Never resend a request that already succeeded; after a success, stop the chain (no duplicate images).
 
