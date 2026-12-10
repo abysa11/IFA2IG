@@ -41,7 +41,7 @@ Skip silently any provider with no key (`no_key`) or an MCP server that isn't co
 
 ## 4. Model notes
 Tested on the free balance (2026-12-10, same prompt): **FLUX.2 klein is clearly the best everyday model** — realistic textures, correct proportions. Z-Image Turbo is decent but sterile. FLUX.1 schnell looks plastic with broken geometry.
-Too expensive for the Pollinations free balance (402 INSUFFICIENT_BALANCE, ~$0.25/image): `microsoft/mai-image-*`, `flux-2-flex`. Never use them, nor any `paid_only` model. Never use paid models on any provider.
+Too expensive for the Pollinations free balance (402 INSUFFICIENT_BALANCE, about 0.25 USD per image): `microsoft/mai-image-*`, `flux-2-flex`. Never use them, nor any `paid_only` model. Never use paid models on any provider.
 Rejected after testing: OVHcloud anonymous SDXL now allows 1 request per IP until the yearly reset, so it is useless.
 
 | Type | Start with |
