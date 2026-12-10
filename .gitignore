@@ -1,0 +1,6 @@
+generated-assets/
+keys.env
+*.env
+!keys.env.example
+.DS_Store
+__pycache__/
